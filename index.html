@@ -7,7 +7,6 @@
   <meta name="theme-color" content="#0d0f14">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="./manifest.json">
-  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     :root{
       --bg:#0d0f14;--card:#151821;--card2:#1c202c;--line:#262c3d;
@@ -16,22 +15,19 @@
     *{box-sizing:border-box}
     body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;padding:16px 14px 56px}
     .wrap{max-width:760px;margin:0 auto}
-    .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+    .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
     .top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
     .brand{display:flex;align-items:center;gap:10px}
-    .logo{width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:16px;color:#9eb3ff}
-    h1{margin:0;font-size:21px;letter-spacing:-.2px}
+    .logo{width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:#9eb3ff}
+    h1{margin:0;font-size:21px}
     .actions{display:flex;gap:8px;flex-wrap:wrap}
     button,input,select,textarea{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit}
-    button{cursor:pointer;font-weight:500}
-    button:hover{border-color:#3d4763}
+    button{cursor:pointer}
     .primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
     .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
     .stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}
-    .stat .k{font-size:12px;color:var(--muted)}
-    .stat .v{font-size:22px;font-weight:700;margin-top:4px;color:var(--ok)}
-    .stat:first-child .v{color:var(--text)}
-    .stat:nth-child(2) .v{color:#7da0ff}
+    .stat .k{font-size:12px;color:var(--muted)} .stat .v{font-size:22px;font-weight:700;margin-top:4px;color:var(--ok)}
+    .stat:first-child .v{color:var(--text)} .stat:nth-child(2) .v{color:#7da0ff}
     .tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin-bottom:14px}
     .tab{border:none;background:transparent;color:var(--muted);border-radius:10px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:13px}
     .tab.active{background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
@@ -42,433 +38,355 @@
     .item{background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px}
     .item-head{display:flex;gap:12px;align-items:flex-start}
     .cover{width:48px;height:70px;object-fit:cover;border-radius:8px;background:var(--card);flex-shrink:0}
-    .item-title{margin:0;font-size:16px;font-weight:700}
-    .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+    .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
     .badge{font-size:12px;padding:3px 9px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--muted)}
     .badge.star{color:var(--gold);border-color:rgba(226,179,64,.35)}
     .note-box{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--muted);font-size:13px}
-    .item-foot{margin-top:12px;display:flex;flex-direction:column;gap:10px}
-    .foot-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-    .ep-ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-    .ep-pill{font-size:12px;padding:6px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);color:#b8c7ff;font-weight:600}
-    .link-actions{display:flex;gap:14px;align-items:center;font-size:13px}
-    .link-btn{background:none;border:none;padding:0;color:var(--muted)}
-    .link-btn.del{color:#ff6b6b}
-    .link-btn.ok{color:#86efac}
+    .foot{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .ep-ctrl{display:flex;gap:6px;flex-wrap:wrap}
+    .ep-pill{font-size:12px;padding:6px 10px;border-radius:9px;background:var(--card);border:1px solid var(--line);color:#b8c7ff}
+    .link-btn{background:none;border:none;padding:0;color:var(--muted);font-size:13px}
+    .link-btn.del{color:#ff6b6b} .link-btn.ok{color:#86efac}
     .empty{text-align:center;color:var(--muted);padding:26px;border:1px dashed var(--line);border-radius:16px}
     .modal-bg{position:fixed;inset:0;background:rgba(4,6,10,.78);display:none;align-items:center;justify-content:center;padding:14px;z-index:99}
     .modal-bg.open{display:flex}
     .modal{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px}
-    .field{display:grid;gap:6px;margin-bottom:10px}
-    .field label{font-size:12px;color:var(--muted)}
+    .field{display:grid;gap:6px;margin-bottom:10px} .field label{font-size:12px;color:var(--muted)}
     .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-    .results{display:grid;gap:8px;margin-top:12px}
-    .res{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px}
-    .res-meta{flex:1;min-width:0}
-    .ep-list{margin-top:10px;display:grid;gap:6px;max-height:220px;overflow:auto}
-    .ep-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px}
-    #reader{width:100%;border-radius:12px;overflow:hidden;background:#000;margin:10px 0;min-height:180px}
-    .msg{font-size:12px;color:var(--muted);margin-top:6px}
-    .msg.ok{color:var(--ok)}
+    .res{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px}
+    .ep-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;margin-top:6px}
+    .err{margin-top:12px;padding:10px 12px;border-radius:12px;background:#2a1217;border:1px solid #6b2735;color:#ff9aa8;font-size:12px;display:none;white-space:pre-wrap}
   </style>
 </head>
 <body>
 <div class="wrap">
   <div class="panel">
     <div class="top">
-      <div class="brand">
-        <div class="logo">✦</div>
-        <h1>KareSayfa</h1>
-      </div>
+      <div class="brand"><div class="logo">✦</div><h1>KareSayfa</h1></div>
       <div class="actions">
-        <button id="exportBtn">Dışa Aktar</button>
+        <button type="button" id="exportBtn">Dışa Aktar</button>
         <label style="display:inline-flex;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer">
           İçe Aktar <input type="file" id="importInput" accept="application/json" hidden>
         </label>
-        <button class="primary" id="openPrimaryAdd">+ Kitap Ekle</button>
-        <button id="openScan">📷 Barkod</button>
+        <button type="button" class="primary" id="primaryBtn">+ Kitap Ekle</button>
       </div>
     </div>
 
     <div class="stats" id="stats"></div>
-
     <div class="tabs">
-      <button class="tab active" data-tab="books"><span>📚</span><span>Kitaplar</span></button>
-      <button class="tab" data-tab="shows"><span>🎬</span><span>Diziler</span></button>
-      <button class="tab" data-tab="library"><span>🏛️</span><span>Kütüphanem</span></button>
+      <button type="button" class="tab active" data-tab="books"><span>📚</span><span>Kitaplar</span></button>
+      <button type="button" class="tab" data-tab="shows"><span>🎬</span><span>Diziler</span></button>
+      <button type="button" class="tab" data-tab="library"><span>🏛️</span><span>Kütüphanem</span></button>
     </div>
 
     <input class="search" id="searchInput" placeholder="Ara...">
     <div class="chips" id="chips"></div>
     <div id="list"></div>
+    <div class="err" id="errBox"></div>
   </div>
 </div>
 
 <!-- Kitap / Kütüphane Modal -->
 <div class="modal-bg" id="bookModal">
   <div class="modal">
-    <div class="top" style="margin-bottom:10px">
-      <strong id="bookModalTitle">Yeni Kitap</strong>
-      <button id="closeBookModal">Kapat</button>
-    </div>
+    <div class="top"><strong id="bModalTitle">Yeni Kitap</strong><button type="button" id="closeBook">Kapat</button></div>
     <div class="field"><label>Kitap Adı</label><input id="bTitle" placeholder="ör. İnsan Ne İle Yaşar"></div>
     <div class="two">
       <div class="field"><label>Yazar</label><input id="bAuthor" placeholder="ör. Lev Tolstoy"></div>
       <div class="field"><label>Durum</label>
         <select id="bStatus">
-          <option>Listede</option>
-          <option>Devam Ediyor</option>
-          <option>Bitti</option>
-          <option>Yarım Kaldı</option>
-          <option>Rafta</option>
+          <option>Listede</option><option>Devam Ediyor</option><option>Bitti</option><option>Yarım Kaldı</option><option>Rafta</option>
         </select>
       </div>
     </div>
     <div class="two">
-      <div class="field"><label id="bProgressLabel">Sayfa / İlerleme</label><input id="bProgress" placeholder="s. 64"></div>
-      <div class="field"><label>Puan (0-10)</label><input id="bRating" type="number" min="0" max="10" step="0.5" placeholder="9"></div>
+      <div class="field"><label id="bProgLabel">Sayfa / Raf</label><input id="bProg" placeholder="s. 64"></div>
+      <div class="field"><label>Puan (0-10)</label><input id="bRate" type="number" min="0" max="10" step="0.5" placeholder="9"></div>
     </div>
     <div class="field"><label>ISBN (opsiyonel)</label><input id="bIsbn" placeholder="9789750738609"></div>
-    <div class="field"><label>Not</label><textarea id="bNote" rows="3" placeholder="Kısa not veya alıntı..."></textarea></div>
-    <button class="primary" style="width:100%" id="saveBookModal">Kaydet</button>
+    <div class="field"><label>Not</label><textarea id="bNote" rows="3"></textarea></div>
+    <button type="button" class="primary" style="width:100%" id="saveBook">Kaydet</button>
   </div>
 </div>
 
-<!-- Dizi Arama & Bölüm Modal -->
+<!-- Dizi Arama Modal -->
 <div class="modal-bg" id="showModal">
   <div class="modal">
-    <div class="top" style="margin-bottom:6px">
-      <strong>Dizi Ara & Bölümler</strong>
-      <button id="closeShowModal">Kapat</button>
-    </div>
+    <div class="top"><strong>Dizi Ara & Bölümler</strong><button type="button" id="closeShow">Kapat</button></div>
     <div class="two">
-      <input id="showQuery" placeholder="Dizi adı yaz (ör. Severance, Dark)">
-      <button class="primary" id="searchShowBtn">Bul</button>
+      <input id="showQuery" placeholder="Dizi adı (ör. Severance, Dark)">
+      <button type="button" class="primary" id="searchShowBtn">Bul</button>
     </div>
-    <div class="msg" id="showMsg">TVMaze üzerinden dizi, sezon ve bölüm listesi çekilir.</div>
-    <div class="results" id="showResults"></div>
-    <div id="episodesBox" style="display:none;margin-top:12px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px">
+    <div id="showMsg" style="font-size:12px;color:var(--muted);margin-top:8px">TVMaze üzerinden dizi ve bölüm listesi çekilir.</div>
+    <div id="showResults"></div>
+    <div id="epBox" style="display:none;margin-top:12px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <strong id="epShowTitle"></strong>
-        <button class="primary" id="addShowToList">+ Dizilerime Ekle</button>
+        <strong id="epTitle"></strong>
+        <button type="button" class="primary" id="addShowBtn">+ Dizilerime Ekle</button>
       </div>
-      <div class="msg" id="epSummary"></div>
-      <div class="ep-list" id="epList"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Barkod Modal -->
-<div class="modal-bg" id="scanModal">
-  <div class="modal">
-    <div class="top" style="margin-bottom:6px">
-      <strong>Kitap Barkod / ISBN Tarayıcı</strong>
-      <button id="closeScan">Kapat</button>
-    </div>
-    <div id="reader"></div>
-    <div class="two">
-      <input id="isbnInput" placeholder="ISBN gir (ör. 9789750738609)">
-      <button id="lookupBtn">Ara</button>
-    </div>
-    <div class="msg" id="scanMsg">Kamera açılıyor veya ISBN yazabilirsin.</div>
-    <div id="scanPreview" style="display:none;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px">
-      <div style="display:flex;gap:10px;align-items:center">
-        <img id="pvCover" class="cover" alt="">
-        <div>
-          <div id="pvTitle" style="font-weight:700"></div>
-          <div id="pvAuthor" style="font-size:12px;color:var(--muted)"></div>
-        </div>
-      </div>
-      <div class="two" style="margin-top:10px">
-        <input id="pvShelf" placeholder="Raf / Konum (ör. Raf B2)">
-        <button class="primary" id="saveScanned">Kütüphaneme Ekle</button>
-      </div>
+      <div id="epSummary" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+      <div id="epList" style="max-height:220px;overflow:auto;margin-top:8px"></div>
     </div>
   </div>
 </div>
 
 <script>
+window.addEventListener("error", function(e){
+  var b = document.getElementById("errBox");
+  if(b){ b.style.display = "block"; b.textContent = "JS Hatası: " + (e.message || e.type); }
+});
+
 (function(){
-  const KEY = "karesayfa_v6";
-  const FILTERS = ["Tümü", "Devam Ediyor", "Listede", "Bitti", "Yarım Kaldı", "Rafta"];
-  const STATUSES = ["Listede", "Devam Ediyor", "Bitti", "Yarım Kaldı", "Rafta"];
-  let tab = "books";
-  let filter = "Tümü";
-  let editIdx = null;
-  let scanner = null;
-  let scannedBook = null;
-  let selectedShow = null;
-  let selectedEpisodes = [];
-  let searchCache = [];
+  var KEY = "karesayfa_v7";
+  var STATUSES = ["Listede","Devam Ediyor","Bitti","Yarım Kaldı","Rafta"];
+  var FILTERS = ["Tümü"].concat(STATUSES);
+  var tab = "books", filter = "Tümü", editIdx = null;
+  var pickedShow = null, pickedEps = [], searchCache = [];
 
-  let db = loadDb();
-  function loadDb(){
-    try {
-      const d = JSON.parse(localStorage.getItem(KEY));
-      if (d && typeof d === "object") {
-        return {
-          books: Array.isArray(d.books) ? d.books : [],
-          shows: Array.isArray(d.shows) ? d.shows : [],
-          library: Array.isArray(d.library) ? d.library : []
-        };
+  var db = {
+    books: [{ title:"İnsan Ne İle Yaşar", author:"Lev Tolstoy", progress:"s. 64", rating:"9", status:"Devam Ediyor", note:"Akıcı ve düşündürücü öyküler.", isbn:"", cover:"" }],
+    shows: [],
+    library: []
+  };
+  try {
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var p = JSON.parse(raw);
+      if(p && typeof p === "object"){
+        db.books = Array.isArray(p.books) ? p.books : db.books;
+        db.shows = Array.isArray(p.shows) ? p.shows : [];
+        db.library = Array.isArray(p.library) ? p.library : [];
       }
-    } catch (_) {}
-    return {
-      books: [{ title:"İnsan Ne İle Yaşar", author:"Lev Tolstoy", progress:"s. 64", rating:"9", status:"Devam Ediyor", note:"Akıcı ve düşündürücü öyküler.", isbn:"", cover:"" }],
-      shows: [],
-      library: []
-    };
-  }
-  const saveDb = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {} };
-  const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-  const formatEp = (s, e) => `S${String(s || 1).padStart(2,"0")}E${String(e || 1).padStart(2,"0")}`;
-
-  function syncHeaderControls(){
-    const primaryBtn = document.getElementById("openPrimaryAdd");
-    const scanBtn = document.getElementById("openScan");
-    const searchInput = document.getElementById("searchInput");
-    if (tab === "shows") {
-      primaryBtn.textContent = "+ Dizi Ara";
-      scanBtn.style.display = "none";
-      searchInput.placeholder = "Dizi adı, kanal veya bölüm ara...";
-    } else if (tab === "library") {
-      primaryBtn.textContent = "+ Raf Kitabı";
-      scanBtn.style.display = "inline-flex";
-      searchInput.placeholder = "Kitap adı, yazar, raf veya ISBN ara...";
-    } else {
-      primaryBtn.textContent = "+ Kitap Ekle";
-      scanBtn.style.display = "inline-flex";
-      searchInput.placeholder = "Kitap adı, yazar veya not ara...";
     }
-  }
+  } catch(_){}
 
-  function renderChips(){
-    const el = document.getElementById("chips");
-    el.innerHTML = FILTERS.map(f => `<button type="button" class="chip ${filter===f?"active":""}" data-f="${esc(f)}">${esc(f)}</button>`).join("");
-    el.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
-      filter = b.dataset.f;
-      render();
-    }));
-  }
-
-  function renderStats(){
-    const arr = db[tab] || [];
-    const noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
-    const active = arr.filter(x => x.status === "Devam Ediyor").length;
-    const done = arr.filter(x => x.status === "Bitti").length;
-    document.getElementById("stats").innerHTML = `
-      <div class="stat"><div class="k">Toplam ${noun}</div><div class="v">${arr.length}</div></div>
-      <div class="stat"><div class="k">Devam Ediyor</div><div class="v">${active}</div></div>
-      <div class="stat"><div class="k">Bitti</div><div class="v">${done}</div></div>`;
-  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(_){} }
+  function esc(s){ return String(s || "").replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function epCode(s, e){ return "S" + String(s||1).padStart(2,"0") + "E" + String(e||1).padStart(2,"0"); }
 
   function render(){
-    syncHeaderControls();
-    renderStats();
-    renderChips();
-    const q = document.getElementById("searchInput").value.trim().toLowerCase();
-    const arr = (db[tab] || []).map((x, i) => ({ x, i })).filter(({ x }) => {
-      const okFilter = filter === "Tümü" || x.status === filter;
-      const hay = `${x.title||""} ${x.author||""} ${x.progress||""} ${x.note||""} ${x.isbn||""}`.toLowerCase();
-      return okFilter && (!q || hay.includes(q));
+    var primaryBtn = document.getElementById("primaryBtn");
+    var searchInput = document.getElementById("searchInput");
+    if(tab === "shows"){ primaryBtn.textContent = "+ Dizi Ara"; searchInput.placeholder = "Dizi adı veya kanal ara..."; }
+    else if(tab === "library"){ primaryBtn.textContent = "+ Raf Kitabı"; searchInput.placeholder = "Raf, kitap veya ISBN ara..."; }
+    else { primaryBtn.textContent = "+ Kitap Ekle"; searchInput.placeholder = "Kitap adı veya yazar ara..."; }
+
+    var arr = db[tab] || [];
+    var noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
+    var active = arr.filter(function(x){ return x.status === "Devam Ediyor"; }).length;
+    var done = arr.filter(function(x){ return x.status === "Bitti"; }).length;
+    document.getElementById("stats").innerHTML =
+      '<div class="stat"><div class="k">Toplam '+noun+'</div><div class="v">'+arr.length+'</div></div>'+
+      '<div class="stat"><div class="k">Devam Ediyor</div><div class="v">'+active+'</div></div>'+
+      '<div class="stat"><div class="k">Bitti</div><div class="v">'+done+'</div></div>';
+
+    document.getElementById("chips").innerHTML = FILTERS.map(function(f){
+      return '<button type="button" class="chip '+(filter===f?"active":"")+'" data-f="'+esc(f)+'">'+esc(f)+'</button>';
+    }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(b){
+      b.addEventListener("click", function(){ filter = b.dataset.f; render(); });
     });
 
-    const el = document.getElementById("list");
-    if (!arr.length) {
-      const hint = tab === "shows"
-        ? "<strong>+ Dizi Ara</strong> ile dizi bulup bölüm seçebilirsin."
-        : "<strong>+ Kitap Ekle</strong> veya <strong>📷 Barkod</strong> ile ekleyebilirsin.";
-      el.innerHTML = `<div class="empty">Bu sekmede kayıt yok. ${hint}</div>`;
+    var q = searchInput.value.trim().toLowerCase();
+    var filtered = arr.map(function(x, i){ return {x:x, i:i}; }).filter(function(o){
+      var ok = filter === "Tümü" || o.x.status === filter;
+      var hay = (o.x.title+" "+(o.x.author||"")+" "+(o.x.progress||"")+" "+(o.x.note||"")+" "+(o.x.isbn||"")).toLowerCase();
+      return ok && (!q || hay.indexOf(q) !== -1);
+    });
+
+    var list = document.getElementById("list");
+    if(!filtered.length){
+      list.innerHTML = '<div class="empty">Bu sekmede kayıt yok.</div>';
       return;
     }
 
-    el.innerHTML = arr.map(({ x, i }) => {
-      const isShow = tab === "shows";
-      const epTag = isShow && x.season ? `${formatEp(x.season, x.episode || 1)}${x.totalEpisodes ? ` / ${x.totalEpisodes} bl.` : ""}` : "";
-      return `
-        <div class="item">
-          <div class="item-head">
-            ${x.cover ? `<img class="cover" src="${esc(x.cover)}" alt="">` : ""}
-            <div style="flex:1;min-width:0">
-              <h3 class="item-title">${esc(x.title)}</h3>
-              <div class="badges">
-                ${x.author ? `<span class="badge">${esc(x.author)}</span>` : ""}
-                ${epTag ? `<span class="badge">${esc(epTag)}</span>` : ""}
-                ${!isShow && x.progress ? `<span class="badge">${esc(x.progress)}</span>` : ""}
-                ${x.rating ? `<span class="badge star">★ ${esc(x.rating)}/10</span>` : ""}
-                ${!isShow && x.isbn ? `<span class="badge">ISBN ${esc(x.isbn)}</span>` : ""}
-              </div>
-            </div>
-          </div>
-          ${x.note ? `<div class="note-box">${esc(x.note)}</div>` : ""}
-          <div class="item-foot">
-            <select class="status-sel" data-i="${i}">
-              ${STATUSES.map(s => `<option ${x.status===s?"selected":""}>${esc(s)}</option>`).join("")}
-            </select>
-            <div class="foot-row">
-              ${isShow ? `
-                <div class="ep-ctrl">
-                  <button type="button" class="ep-pill" data-ep-prev="${i}">-1 Bl.</button>
-                  <button type="button" class="ep-pill" data-ep-next="${i}">+1 Bl.</button>
-                  ${x.tvmazeId ? `<button type="button" class="ep-pill" data-ep-view="${i}">Bölümler</button>` : ""}
-                </div>` : `<div></div>`}
-              <div class="link-actions">
-                ${!isShow ? `<button type="button" class="link-btn" data-edit="${i}">Düzenle</button>` : ""}
-                <button type="button" class="link-btn del" data-del="${i}">Sil</button>
-                ${tab === "library" ? `<button type="button" class="link-btn ok" data-copy="${i}">Okuma Listesine</button>` : ""}
-              </div>
-            </div>
-          </div>
-        </div>`;
+    list.innerHTML = filtered.map(function(o){
+      var x = o.x, i = o.i, isShow = tab === "shows";
+      var epTag = isShow && x.season ? epCode(x.season, x.episode||1)+(x.totalEpisodes?" / "+x.totalEpisodes+" bl.":"") : "";
+      return '<div class="item">'+
+        '<div class="item-head">'+
+          (x.cover ? '<img class="cover" src="'+esc(x.cover)+'" alt="">' : '')+
+          '<div style="flex:1;min-width:0">'+
+            '<div style="font-weight:700;font-size:16px">'+esc(x.title)+'</div>'+
+            '<div class="badges">'+
+              (x.author?'<span class="badge">'+esc(x.author)+'</span>':'')+
+              (epTag?'<span class="badge">'+esc(epTag)+'</span>':'')+
+              (!isShow && x.progress?'<span class="badge">'+esc(x.progress)+'</span>':'')+
+              (x.rating?'<span class="badge star">★ '+esc(x.rating)+'/10</span>':'')+
+              (!isShow && x.isbn?'<span class="badge">ISBN '+esc(x.isbn)+'</span>':'')+
+            '</div>'+
+          '</div>'+
+        '</div>'+
+        (x.note?'<div class="note-box">'+esc(x.note)+'</div>':'')+
+        '<div class="foot">'+
+          '<select class="st-sel" data-i="'+i+'">'+STATUSES.map(function(s){ return '<option '+(x.status===s?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select>'+
+          (isShow?'<div class="ep-ctrl"><button type="button" class="ep-pill" data-prev="'+i+'">-1 Bl.</button><button type="button" class="ep-pill" data-next="'+i+'">+1 Bl.</button>'+(x.tvmazeId?'<button type="button" class="ep-pill" data-eps="'+i+'">Bölümler</button>':'')+'</div>':'')+
+          '<div style="display:flex;gap:12px">'+
+            (!isShow?'<button type="button" class="link-btn" data-edit="'+i+'">Düzenle</button>':'')+
+            '<button type="button" class="link-btn del" data-del="'+i+'">Sil</button>'+
+            (tab==="library"?'<button type="button" class="link-btn ok" data-copy="'+i+'">Okuma Listesine</button>':'')+
+          '</div>'+
+        '</div>'+
+      '</div>';
     }).join("");
 
-    el.querySelectorAll(".status-sel").forEach(s => s.addEventListener("change", () => {
-      db[tab][Number(s.dataset.i)].status = s.value;
-      saveDb();
-      renderStats();
-    }));
-    el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
-      db[tab].splice(Number(b.dataset.del), 1);
-      saveDb();
-      render();
-    }));
-    el.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => openBookModal(Number(b.dataset.edit))));
-    el.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
-      const src = db.library[Number(b.dataset.copy)];
-      if (!src) return;
-      db.books.unshift({ ...src, status: "Listede" });
-      saveDb();
-      b.textContent = "Eklendi ✓";
-    }));
-    el.querySelectorAll("[data-ep-next]").forEach(b => b.addEventListener("click", () => stepEpisode(Number(b.dataset.epNext), 1)));
-    el.querySelectorAll("[data-ep-prev]").forEach(b => b.addEventListener("click", () => stepEpisode(Number(b.dataset.epPrev), -1)));
-    el.querySelectorAll("[data-ep-view]").forEach(b => b.addEventListener("click", () => {
-      const show = db.shows[Number(b.dataset.epView)];
-      if (show && show.tvmazeId) openShowWithId(show.tvmazeId, show.title, show.author, show.cover, show.rating);
-    }));
+    Array.prototype.forEach.call(list.querySelectorAll(".st-sel"), function(s){
+      s.addEventListener("change", function(){ db[tab][Number(s.dataset.i)].status = s.value; save(); render(); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-del]"), function(b){
+      b.addEventListener("click", function(){ db[tab].splice(Number(b.dataset.del),1); save(); render(); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-edit]"), function(b){
+      b.addEventListener("click", function(){ openBookModal(Number(b.dataset.edit)); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-copy]"), function(b){
+      b.addEventListener("click", function(){
+        var src = db.library[Number(b.dataset.copy)];
+        if(!src) return;
+        db.books.unshift(Object.assign({}, src, {status:"Listede"}));
+        save(); b.textContent = "Eklendi ✓";
+      });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-next]"), function(b){
+      b.addEventListener("click", function(){ stepEp(Number(b.dataset.next), 1); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-prev]"), function(b){
+      b.addEventListener("click", function(){ stepEp(Number(b.dataset.prev), -1); });
+    });
+    Array.prototype.forEach.call(list.querySelectorAll("[data-eps]"), function(b){
+      b.addEventListener("click", function(){
+        var sh = db.shows[Number(b.dataset.eps)];
+        if(sh && sh.tvmazeId){ document.getElementById("showModal").classList.add("open"); loadEpisodes(sh.tvmazeId, sh.title, sh.author, sh.cover, sh.rating); }
+      });
+    });
   }
 
-  function stepEpisode(idx, delta){
-    const item = db.shows[idx];
-    if (!item) return;
-    const s = Number(item.season || 1);
-    const e = Number(item.episode || 1) + delta;
-    if (e < 1) { item.season = Math.max(1, s - 1); item.episode = 1; }
-    else { item.season = s; item.episode = e; }
-    item.status = "Devam Ediyor";
-    item.progress = formatEp(item.season, item.episode);
-    saveDb();
-    render();
+  function stepEp(i, d){
+    var x = db.shows[i]; if(!x) return;
+    var s = Number(x.season||1), e = Number(x.episode||1) + d;
+    if(e < 1){ x.season = Math.max(1, s-1); x.episode = 1; } else { x.season = s; x.episode = e; }
+    x.status = "Devam Ediyor"; x.progress = epCode(x.season, x.episode);
+    save(); render();
   }
 
-  function openBookModal(idx){
-    editIdx = idx;
-    const item = idx !== null ? db[tab][idx] : null;
-    document.getElementById("bookModalTitle").textContent = item ? "Kitabı Düzenle" : (tab === "library" ? "Kütüphaneye Kitap Ekle" : "Yeni Kitap");
-    document.getElementById("bProgressLabel").textContent = tab === "library" ? "Raf / Konum" : "Sayfa / İlerleme";
-    document.getElementById("bTitle").value = item?.title || "";
-    document.getElementById("bAuthor").value = item?.author || "";
-    document.getElementById("bStatus").value = item?.status || (tab === "library" ? "Rafta" : "Listede");
-    document.getElementById("bProgress").value = item?.progress || "";
-    document.getElementById("bRating").value = item?.rating || "";
-    document.getElementById("bIsbn").value = item?.isbn || "";
-    document.getElementById("bNote").value = item?.note || "";
+  function openBookModal(i){
+    editIdx = (typeof i === "number") ? i : null;
+    var x = editIdx !== null ? db[tab][editIdx] : null;
+    document.getElementById("bModalTitle").textContent = x ? "Kaydı Düzenle" : (tab==="library"?"Kütüphaneye Ekle":"Yeni Kitap");
+    document.getElementById("bProgLabel").textContent = tab==="library" ? "Raf / Konum" : "Sayfa / İlerleme";
+    document.getElementById("bTitle").value = x ? x.title : "";
+    document.getElementById("bAuthor").value = x ? (x.author||"") : "";
+    document.getElementById("bStatus").value = x ? x.status : (tab==="library"?"Rafta":"Listede");
+    document.getElementById("bProg").value = x ? (x.progress||"") : "";
+    document.getElementById("bRate").value = x ? (x.rating||"") : "";
+    document.getElementById("bIsbn").value = x ? (x.isbn||"") : "";
+    document.getElementById("bNote").value = x ? (x.note||"") : "";
     document.getElementById("bookModal").classList.add("open");
   }
 
-  document.getElementById("openPrimaryAdd").addEventListener("click", () => {
-    if (tab === "shows") openShowModal();
+  document.getElementById("primaryBtn").addEventListener("click", function(){
+    if(tab === "shows") document.getElementById("showModal").classList.add("open");
     else openBookModal(null);
   });
-  document.getElementById("closeBookModal").addEventListener("click", () => document.getElementById("bookModal").classList.remove("open"));
-  document.getElementById("saveBookModal").addEventListener("click", () => {
-    const title = document.getElementById("bTitle").value.trim();
-    if (!title) return;
-    const prev = editIdx !== null ? db[tab][editIdx] : {};
-    const payload = {
-      ...prev,
-      title,
+  document.getElementById("closeBook").addEventListener("click", function(){ document.getElementById("bookModal").classList.remove("open"); });
+  document.getElementById("saveBook").addEventListener("click", function(){
+    var title = document.getElementById("bTitle").value.trim(); if(!title) return;
+    var prev = editIdx !== null ? db[tab][editIdx] : {};
+    var item = Object.assign({}, prev, {
+      title: title,
       author: document.getElementById("bAuthor").value.trim(),
       status: document.getElementById("bStatus").value,
-      progress: document.getElementById("bProgress").value.trim(),
-      rating: document.getElementById("bRating").value.trim(),
+      progress: document.getElementById("bProg").value.trim(),
+      rating: document.getElementById("bRate").value.trim(),
       isbn: document.getElementById("bIsbn").value.trim(),
       note: document.getElementById("bNote").value.trim(),
-      cover: prev?.cover || ""
-    };
-    if (editIdx !== null) db[tab][editIdx] = payload;
-    else db[tab].unshift(payload);
-    saveDb();
-    document.getElementById("bookModal").classList.remove("open");
-    render();
+      cover: prev.cover || ""
+    });
+    if(editIdx !== null) db[tab][editIdx] = item; else db[tab].unshift(item);
+    save(); document.getElementById("bookModal").classList.remove("open"); render();
   });
 
-  document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
-    b.classList.add("active");
-    tab = b.dataset.tab;
-    filter = "Tümü";
-    render();
-  }));
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(b){
+    b.addEventListener("click", function(){
+      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(x){ x.classList.remove("active"); });
+      b.classList.add("active"); tab = b.dataset.tab; filter = "Tümü"; render();
+    });
+  });
   document.getElementById("searchInput").addEventListener("input", render);
 
-  function openShowModal(){
-    document.getElementById("showModal").classList.add("open");
-    document.getElementById("showQuery").focus();
+  document.getElementById("closeShow").addEventListener("click", function(){ document.getElementById("showModal").classList.remove("open"); });
+  function searchShows(){
+    var q = document.getElementById("showQuery").value.trim(); if(!q) return;
+    var msg = document.getElementById("showMsg");
+    msg.textContent = "Aranıyor...";
+    document.getElementById("epBox").style.display = "none";
+    fetch("https://api.tvmaze.com/search/shows?q="+encodeURIComponent(q))
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        searchCache = (data||[]).slice(0,6).map(function(o){
+          var s = o.show||{};
+          return {id:s.id, name:s.name, net:(s.network&&s.network.name)||(s.webChannel&&s.webChannel.name)||"Dizi", yr:(s.premiered||"").slice(0,4), rate:(s.rating&&s.rating.average)||"", img:(s.image&&s.image.medium)||""};
+        });
+        msg.textContent = searchCache.length ? "Bir dizi seç:" : "Bulunamadı.";
+        var res = document.getElementById("showResults");
+        res.innerHTML = searchCache.map(function(s, idx){
+          return '<div class="res">'+(s.img?'<img class="cover" src="'+esc(s.img)+'" alt="">':'')+'<div style="flex:1"><div style="font-weight:700">'+esc(s.name)+'</div><div style="font-size:12px;color:var(--muted)">'+esc([s.net,s.yr,s.rate?"★ "+s.rate:""].filter(Boolean).join(" · "))+'</div></div><button type="button" class="primary" data-pick="'+idx+'">Bölümler</button></div>';
+        }).join("");
+        Array.prototype.forEach.call(res.querySelectorAll("[data-pick]"), function(b){
+          b.addEventListener("click", function(){ var s = searchCache[Number(b.dataset.pick)]; if(s) loadEpisodes(s.id,s.name,s.net,s.img,s.rate); });
+        });
+      })
+      .catch(function(){ msg.textContent = "Bağlantı hatası."; });
   }
-  document.getElementById("closeShowModal").addEventListener("click", () => document.getElementById("showModal").classList.remove("open"));
-
-  async function searchShows(){
-    const q = document.getElementById("showQuery").value.trim();
-    if (!q) return;
-    const msg = document.getElementById("showMsg");
-    const resEl = document.getElementById("showResults");
-    document.getElementById("episodesBox").style.display = "none";
-    msg.className = "msg";
-    msg.textContent = "Diziler aranıyor...";
-    resEl.innerHTML = "";
-    try {
-      const r = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
-      const data = await r.json();
-      if (!Array.isArray(data) || !data.length) { msg.textContent = "Dizi bulunamadı."; return; }
-      searchCache = data.slice(0, 6).map(({ show }) => ({
-        id: show.id,
-        name: show.name,
-        net: show.network?.name || show.webChannel?.name || "Dizi",
-        yr: (show.premiered || "").slice(0, 4),
-        rate: show.rating?.average || "",
-        img: show.image?.medium || ""
-      }));
-      msg.textContent = `${searchCache.length} dizi bulundu. Bölüm listesi için seç:`;
-      resEl.innerHTML = searchCache.map((s, idx) => `
-        <div class="res">
-          ${s.img ? `<img class="cover" src="${esc(s.img)}" alt="">` : ""} <div class="res-meta"> <div style="font-weight:700">${esc(s.name)}</div> <div class="msg">${esc([s.net, s.yr, s.rate ? `★ ${s.rate}` : ""].filter(Boolean).join(" · "))}</div>
-          </div>
-          <button type="button" class="primary" data-pick="${idx}">Bölümler</button>
-        </div>`).join("");
-      resEl.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
-        const s = searchCache[Number(btn.dataset.pick)];
-        if (s) loadEpisodes(s.id, s.name, s.net, s.img, s.rate);
-      }));
-    } catch (_) { msg.textContent = "Arama sırasında hata oluştu."; }
-  }
-
   document.getElementById("searchShowBtn").addEventListener("click", searchShows);
-  document.getElementById("showQuery").addEventListener("keydown", e => { if (e.key === "Enter") searchShows(); });
+  document.getElementById("showQuery").addEventListener("keydown", function(e){ if(e.key==="Enter") searchShows(); });
 
-  async function openShowWithId(id, name, network, cover, rating){
-    openShowModal();
-    await loadEpisodes(id, name, network, cover, rating);
+  function loadEpisodes(id,name,net,cover,rate){
+    pickedShow = {tvmazeId:id, title:name, author:net||"Dizi", cover:cover||"", rating:rate?String(rate):""};
+    document.getElementById("epTitle").textContent = name;
+    document.getElementById("epSummary").textContent = "Yükleniyor...";
+    document.getElementById("epList").innerHTML = "";
+    document.getElementById("epBox").style.display = "block";
+    fetch("https://api.tvmaze.com/shows/"+id+"/episodes")
+      .then(function(r){ return r.json(); })
+      .then(function(eps){
+        pickedEps = Array.isArray(eps) ? eps : [];
+        var maxS = pickedEps.reduce(function(m,x){ return Math.max(m,x.season||1); },1);
+        document.getElementById("epSummary").textContent = maxS+" Sezon · "+pickedEps.length+" Bölüm";
+        var el = document.getElementById("epList");
+        el.innerHTML = pickedEps.slice(0,60).map(function(ep){
+          return '<div class="ep-row"><span><strong>'+epCode(ep.season,ep.number)+'</strong> · '+esc(ep.name||"Bölüm")+'</span><button type="button" class="ep-pill" data-s="'+(ep.season||1)+'" data-e="'+(ep.number||1)+'">Buradan Ekle</button></div>';
+        }).join("");
+        Array.prototype.forEach.call(el.querySelectorAll("[data-s]"), function(b){
+          b.addEventListener("click", function(){ addShow(Number(b.dataset.s), Number(b.dataset.e)); });
+        });
+      });
   }
+  function addShow(s,e){
+    if(!pickedShow) return;
+    var idx = db.shows.findIndex(function(x){ return x.tvmazeId === pickedShow.tvmazeId; });
+    var item = Object.assign({}, pickedShow, {season:s, episode:e, totalEpisodes:pickedEps.length||null, progress:epCode(s,e), status:"Devam Ediyor", note:idx>=0?db.shows[idx].note:""});
+    if(idx>=0) db.shows[idx]=item; else db.shows.unshift(item);
+    save(); tab="shows"; filter="Tümü";
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab==="shows"); });
+    document.getElementById("showModal").classList.remove("open"); render();
+  }
+  document.getElementById("addShowBtn").addEventListener("click", function(){ addShow(1,1); });
 
-  async function loadEpisodes(id, name, network, cover, rating){
-    selectedShow = { tvmazeId: id, title: name, author: network || "Dizi", cover: cover || "", rating: rating ? String(rating) : "" };
-    const box = document.getElementById("episodesBox");
-    const listEl = document.getElementById("epList");
-    const msg = document.getElementById("showMsg");
-    document.getElementById("epShowTitle").textContent = name;
-    document.getElementById("epSummary").textContent = "Bölümler yükleniyor...";
-    listEl.innerHTML = "";
-    box.style.display = "block";
-    try {
-      
+  document.getElementById("exportBtn").addEventListener("click", function(){
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:"application/json"}));
+    a.download = "karesayfa-yedek.json"; a.click();
+  });
+  document.getElementById("importInput").addEventListener("change", function(e){
+    var f = e.target.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){ try{ var p = JSON.parse(r.result); db={books:p.books||[],shows:p.shows||[],library:p.library||[]}; save(); render(); }catch(_){ alert("Geçersiz JSON"); } };
+    r.readAsText(f);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
