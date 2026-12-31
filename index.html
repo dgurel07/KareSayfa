@@ -85,8 +85,8 @@
         <label style="display:inline-flex;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;cursor:pointer">
           İçe Aktar <input type="file" id="importInput" accept="application/json" hidden>
         </label>
-        <button class="primary" id="openPrimaryAdd">+ Dizi Ara</button>
-        <button id="openScan" style="display:none">📷 Barkod</button>
+        <button class="primary" id="openPrimaryAdd">+ Kitap Ekle</button>
+        <button id="openScan">📷 Barkod</button>
       </div>
     </div>
 
@@ -125,7 +125,7 @@
       </div>
     </div>
     <div class="two">
-      <div class="field" id="bProgressField"><label id="bProgressLabel">Sayfa / İlerleme</label><input id="bProgress" placeholder="s. 64"></div>
+      <div class="field"><label id="bProgressLabel">Sayfa / İlerleme</label><input id="bProgress" placeholder="s. 64"></div>
       <div class="field"><label>Puan (0-10)</label><input id="bRating" type="number" min="0" max="10" step="0.5" placeholder="9"></div>
     </div>
     <div class="field"><label>ISBN (opsiyonel)</label><input id="bIsbn" placeholder="9789750738609"></div>
@@ -158,7 +158,7 @@
   </div>
 </div>
 
-<!-- Barkod Modal (Sadece Kitap / Kütüphane) -->
+<!-- Barkod Modal -->
 <div class="modal-bg" id="scanModal">
   <div class="modal">
     <div class="top" style="margin-bottom:6px">
@@ -188,112 +188,287 @@
 </div>
 
 <script>
-const KEY = "karesayfa_v5";
-const FILTERS = ["Tümü", "Devam Ediyor", "Listede", "Bitti", "Yarım Kaldı", "Rafta"];
-let tab = "books";
-let filter = "Tümü";
-let editIdx = null;
-let scanner = null;
-let scannedBook = null;
-let selectedShow = null;
-let selectedEpisodes = [];
+(function(){
+  const KEY = "karesayfa_v6";
+  const FILTERS = ["Tümü", "Devam Ediyor", "Listede", "Bitti", "Yarım Kaldı", "Rafta"];
+  const STATUSES = ["Listede", "Devam Ediyor", "Bitti", "Yarım Kaldı", "Rafta"];
+  let tab = "books";
+  let filter = "Tümü";
+  let editIdx = null;
+  let scanner = null;
+  let scannedBook = null;
+  let selectedShow = null;
+  let selectedEpisodes = [];
+  let searchCache = [];
 
-let db = loadDb();
-function loadDb(){
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY));
-    if(d && typeof d === "object"){
-      return {
-        books: Array.isArray(d.books) ? d.books : [],
-        shows: Array.isArray(d.shows) ? d.shows : [],
-        library: Array.isArray(d.library) ? d.library : []
-      };
-    }
-  } catch(_){}
-  return {
-    books: [{ title:"İnsan Ne İle Yaşar", author:"Lev Tolstoy", progress:"s. 64", rating:"9", status:"Devam Ediyor", note:"Akıcı ve düşündürücü öyküler.", isbn:"", cover:"" }],
-    shows: [],
-    library: []
-  };
-}
-const saveDb = () => localStorage.setItem(KEY, JSON.stringify(db));
-const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-const formatEp = (s, e) => `S${String(s \vert{}\vert{} 1).padStart(2,"0")}E${String(e || 1).padStart(2,"0")}`;
-
-function syncHeaderControls(){
-  const primaryBtn = document.getElementById("openPrimaryAdd");
-  const scanBtn = document.getElementById("openScan");
-  const searchInput = document.getElementById("searchInput");
-  if(tab === "shows"){
-    primaryBtn.textContent = "+ Dizi Ara";
-    scanBtn.style.display = "none";
-    searchInput.placeholder = "Dizi adı, kanal veya bölüm ara...";
-  } else if(tab === "library"){
-    primaryBtn.textContent = "+ Raf Kitabı";
-    scanBtn.style.display = "inline-flex";
-    searchInput.placeholder = "Kitap adı, yazar, raf veya ISBN ara...";
-  } else {
-    primaryBtn.textContent = "+ Kitap Ekle";
-    scanBtn.style.display = "inline-flex";
-    searchInput.placeholder = "Kitap adı, yazar veya not ara...";
+  let db = loadDb();
+  function loadDb(){
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (d && typeof d === "object") {
+        return {
+          books: Array.isArray(d.books) ? d.books : [],
+          shows: Array.isArray(d.shows) ? d.shows : [],
+          library: Array.isArray(d.library) ? d.library : []
+        };
+      }
+    } catch (_) {}
+    return {
+      books: [{ title:"İnsan Ne İle Yaşar", author:"Lev Tolstoy", progress:"s. 64", rating:"9", status:"Devam Ediyor", note:"Akıcı ve düşündürücü öyküler.", isbn:"", cover:"" }],
+      shows: [],
+      library: []
+    };
   }
-}
+  const saveDb = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (_) {} };
+  const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  const formatEp = (s, e) => `S${String(s || 1).padStart(2,"0")}E${String(e || 1).padStart(2,"0")}`;
 
-function renderChips(){
-  const el = document.getElementById("chips");
-  el.innerHTML = FILTERS.map(f => `<button class="chip ${filter===f?"active":""}" data-f="${f}">${f}</button>`).join("");
-  el.querySelectorAll(".chip").forEach(b => b.onclick = () => { filter = b.dataset.f; render(); });
-}
+  function syncHeaderControls(){
+    const primaryBtn = document.getElementById("openPrimaryAdd");
+    const scanBtn = document.getElementById("openScan");
+    const searchInput = document.getElementById("searchInput");
+    if (tab === "shows") {
+      primaryBtn.textContent = "+ Dizi Ara";
+      scanBtn.style.display = "none";
+      searchInput.placeholder = "Dizi adı, kanal veya bölüm ara...";
+    } else if (tab === "library") {
+      primaryBtn.textContent = "+ Raf Kitabı";
+      scanBtn.style.display = "inline-flex";
+      searchInput.placeholder = "Kitap adı, yazar, raf veya ISBN ara...";
+    } else {
+      primaryBtn.textContent = "+ Kitap Ekle";
+      scanBtn.style.display = "inline-flex";
+      searchInput.placeholder = "Kitap adı, yazar veya not ara...";
+    }
+  }
 
-function renderStats(){
-  const arr = db[tab] || [];
-  const noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
-  const active = arr.filter(x => x.status === "Devam Ediyor").length;
-  const done = arr.filter(x => x.status === "Bitti").length;
-  document.getElementById("stats").innerHTML = `
-    <div class="stat"><div class="k">Toplam ${noun}</div><div class="v">${arr.length}</div></div>
-    <div class="stat"><div class="k">Devam Ediyor</div><div class="v">${active}</div></div>
-    <div class="stat"><div class="k">Bitti</div><div class="v">${done}</div></div>`; }  function render(){ syncHeaderControls(); renderStats(); renderChips(); const q = document.getElementById("searchInput").value.trim().toLowerCase(); const arr = (db[tab] \vert{}\vert{} []).map((x, i) => ({ x, i })).filter(({ x }) => { const okFilter = filter === "Tümü" \vert{}\vert{} x.status === filter; const hay = `${x.title} ${x.author\vert{}\vert{}""} ${x.progress||""} ${x.note\vert{}\vert{}""} ${x.isbn||""}`.toLowerCase();
-    return okFilter && (!q || hay.includes(q));
+  function renderChips(){
+    const el = document.getElementById("chips");
+    el.innerHTML = FILTERS.map(f => `<button type="button" class="chip ${filter===f?"active":""}" data-f="${esc(f)}">${esc(f)}</button>`).join("");
+    el.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+      filter = b.dataset.f;
+      render();
+    }));
+  }
+
+  function renderStats(){
+    const arr = db[tab] || [];
+    const noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
+    const active = arr.filter(x => x.status === "Devam Ediyor").length;
+    const done = arr.filter(x => x.status === "Bitti").length;
+    document.getElementById("stats").innerHTML = `
+      <div class="stat"><div class="k">Toplam ${noun}</div><div class="v">${arr.length}</div></div>
+      <div class="stat"><div class="k">Devam Ediyor</div><div class="v">${active}</div></div>
+      <div class="stat"><div class="k">Bitti</div><div class="v">${done}</div></div>`;
+  }
+
+  function render(){
+    syncHeaderControls();
+    renderStats();
+    renderChips();
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    const arr = (db[tab] || []).map((x, i) => ({ x, i })).filter(({ x }) => {
+      const okFilter = filter === "Tümü" || x.status === filter;
+      const hay = `${x.title||""} ${x.author||""} ${x.progress||""} ${x.note||""} ${x.isbn||""}`.toLowerCase();
+      return okFilter && (!q || hay.includes(q));
+    });
+
+    const el = document.getElementById("list");
+    if (!arr.length) {
+      const hint = tab === "shows"
+        ? "<strong>+ Dizi Ara</strong> ile dizi bulup bölüm seçebilirsin."
+        : "<strong>+ Kitap Ekle</strong> veya <strong>📷 Barkod</strong> ile ekleyebilirsin.";
+      el.innerHTML = `<div class="empty">Bu sekmede kayıt yok. ${hint}</div>`;
+      return;
+    }
+
+    el.innerHTML = arr.map(({ x, i }) => {
+      const isShow = tab === "shows";
+      const epTag = isShow && x.season ? `${formatEp(x.season, x.episode || 1)}${x.totalEpisodes ? ` / ${x.totalEpisodes} bl.` : ""}` : "";
+      return `
+        <div class="item">
+          <div class="item-head">
+            ${x.cover ? `<img class="cover" src="${esc(x.cover)}" alt="">` : ""}
+            <div style="flex:1;min-width:0">
+              <h3 class="item-title">${esc(x.title)}</h3>
+              <div class="badges">
+                ${x.author ? `<span class="badge">${esc(x.author)}</span>` : ""}
+                ${epTag ? `<span class="badge">${esc(epTag)}</span>` : ""}
+                ${!isShow && x.progress ? `<span class="badge">${esc(x.progress)}</span>` : ""}
+                ${x.rating ? `<span class="badge star">★ ${esc(x.rating)}/10</span>` : ""}
+                ${!isShow && x.isbn ? `<span class="badge">ISBN ${esc(x.isbn)}</span>` : ""}
+              </div>
+            </div>
+          </div>
+          ${x.note ? `<div class="note-box">${esc(x.note)}</div>` : ""}
+          <div class="item-foot">
+            <select class="status-sel" data-i="${i}">
+              ${STATUSES.map(s => `<option ${x.status===s?"selected":""}>${esc(s)}</option>`).join("")}
+            </select>
+            <div class="foot-row">
+              ${isShow ? `
+                <div class="ep-ctrl">
+                  <button type="button" class="ep-pill" data-ep-prev="${i}">-1 Bl.</button>
+                  <button type="button" class="ep-pill" data-ep-next="${i}">+1 Bl.</button>
+                  ${x.tvmazeId ? `<button type="button" class="ep-pill" data-ep-view="${i}">Bölümler</button>` : ""}
+                </div>` : `<div></div>`}
+              <div class="link-actions">
+                ${!isShow ? `<button type="button" class="link-btn" data-edit="${i}">Düzenle</button>` : ""}
+                <button type="button" class="link-btn del" data-del="${i}">Sil</button>
+                ${tab === "library" ? `<button type="button" class="link-btn ok" data-copy="${i}">Okuma Listesine</button>` : ""}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    el.querySelectorAll(".status-sel").forEach(s => s.addEventListener("change", () => {
+      db[tab][Number(s.dataset.i)].status = s.value;
+      saveDb();
+      renderStats();
+    }));
+    el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
+      db[tab].splice(Number(b.dataset.del), 1);
+      saveDb();
+      render();
+    }));
+    el.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => openBookModal(Number(b.dataset.edit))));
+    el.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", () => {
+      const src = db.library[Number(b.dataset.copy)];
+      if (!src) return;
+      db.books.unshift({ ...src, status: "Listede" });
+      saveDb();
+      b.textContent = "Eklendi ✓";
+    }));
+    el.querySelectorAll("[data-ep-next]").forEach(b => b.addEventListener("click", () => stepEpisode(Number(b.dataset.epNext), 1)));
+    el.querySelectorAll("[data-ep-prev]").forEach(b => b.addEventListener("click", () => stepEpisode(Number(b.dataset.epPrev), -1)));
+    el.querySelectorAll("[data-ep-view]").forEach(b => b.addEventListener("click", () => {
+      const show = db.shows[Number(b.dataset.epView)];
+      if (show && show.tvmazeId) openShowWithId(show.tvmazeId, show.title, show.author, show.cover, show.rating);
+    }));
+  }
+
+  function stepEpisode(idx, delta){
+    const item = db.shows[idx];
+    if (!item) return;
+    const s = Number(item.season || 1);
+    const e = Number(item.episode || 1) + delta;
+    if (e < 1) { item.season = Math.max(1, s - 1); item.episode = 1; }
+    else { item.season = s; item.episode = e; }
+    item.status = "Devam Ediyor";
+    item.progress = formatEp(item.season, item.episode);
+    saveDb();
+    render();
+  }
+
+  function openBookModal(idx){
+    editIdx = idx;
+    const item = idx !== null ? db[tab][idx] : null;
+    document.getElementById("bookModalTitle").textContent = item ? "Kitabı Düzenle" : (tab === "library" ? "Kütüphaneye Kitap Ekle" : "Yeni Kitap");
+    document.getElementById("bProgressLabel").textContent = tab === "library" ? "Raf / Konum" : "Sayfa / İlerleme";
+    document.getElementById("bTitle").value = item?.title || "";
+    document.getElementById("bAuthor").value = item?.author || "";
+    document.getElementById("bStatus").value = item?.status || (tab === "library" ? "Rafta" : "Listede");
+    document.getElementById("bProgress").value = item?.progress || "";
+    document.getElementById("bRating").value = item?.rating || "";
+    document.getElementById("bIsbn").value = item?.isbn || "";
+    document.getElementById("bNote").value = item?.note || "";
+    document.getElementById("bookModal").classList.add("open");
+  }
+
+  document.getElementById("openPrimaryAdd").addEventListener("click", () => {
+    if (tab === "shows") openShowModal();
+    else openBookModal(null);
+  });
+  document.getElementById("closeBookModal").addEventListener("click", () => document.getElementById("bookModal").classList.remove("open"));
+  document.getElementById("saveBookModal").addEventListener("click", () => {
+    const title = document.getElementById("bTitle").value.trim();
+    if (!title) return;
+    const prev = editIdx !== null ? db[tab][editIdx] : {};
+    const payload = {
+      ...prev,
+      title,
+      author: document.getElementById("bAuthor").value.trim(),
+      status: document.getElementById("bStatus").value,
+      progress: document.getElementById("bProgress").value.trim(),
+      rating: document.getElementById("bRating").value.trim(),
+      isbn: document.getElementById("bIsbn").value.trim(),
+      note: document.getElementById("bNote").value.trim(),
+      cover: prev?.cover || ""
+    };
+    if (editIdx !== null) db[tab][editIdx] = payload;
+    else db[tab].unshift(payload);
+    saveDb();
+    document.getElementById("bookModal").classList.remove("open");
+    render();
   });
 
-  const el = document.getElementById("list");
-  if(!arr.length){
-    const hint = tab === "shows" ? "<strong>+ Dizi Ara</strong> ile dizi bulup bölüm seçebilirsin." : "<strong>+ Kitap Ekle</strong> veya <strong>📷 Barkod</strong> ile ekleyebilirsin.";
-    el.innerHTML = `<div class="empty">Bu sekmede kayıt yok. ${hint}</div>`;
-    return;
+  document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    tab = b.dataset.tab;
+    filter = "Tümü";
+    render();
+  }));
+  document.getElementById("searchInput").addEventListener("input", render);
+
+  function openShowModal(){
+    document.getElementById("showModal").classList.add("open");
+    document.getElementById("showQuery").focus();
+  }
+  document.getElementById("closeShowModal").addEventListener("click", () => document.getElementById("showModal").classList.remove("open"));
+
+  async function searchShows(){
+    const q = document.getElementById("showQuery").value.trim();
+    if (!q) return;
+    const msg = document.getElementById("showMsg");
+    const resEl = document.getElementById("showResults");
+    document.getElementById("episodesBox").style.display = "none";
+    msg.className = "msg";
+    msg.textContent = "Diziler aranıyor...";
+    resEl.innerHTML = "";
+    try {
+      const r = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`);
+      const data = await r.json();
+      if (!Array.isArray(data) || !data.length) { msg.textContent = "Dizi bulunamadı."; return; }
+      searchCache = data.slice(0, 6).map(({ show }) => ({
+        id: show.id,
+        name: show.name,
+        net: show.network?.name || show.webChannel?.name || "Dizi",
+        yr: (show.premiered || "").slice(0, 4),
+        rate: show.rating?.average || "",
+        img: show.image?.medium || ""
+      }));
+      msg.textContent = `${searchCache.length} dizi bulundu. Bölüm listesi için seç:`;
+      resEl.innerHTML = searchCache.map((s, idx) => `
+        <div class="res">
+          ${s.img ? `<img class="cover" src="${esc(s.img)}" alt="">` : ""} <div class="res-meta"> <div style="font-weight:700">${esc(s.name)}</div> <div class="msg">${esc([s.net, s.yr, s.rate ? `★ ${s.rate}` : ""].filter(Boolean).join(" · "))}</div>
+          </div>
+          <button type="button" class="primary" data-pick="${idx}">Bölümler</button>
+        </div>`).join("");
+      resEl.querySelectorAll("[data-pick]").forEach(btn => btn.addEventListener("click", () => {
+        const s = searchCache[Number(btn.dataset.pick)];
+        if (s) loadEpisodes(s.id, s.name, s.net, s.img, s.rate);
+      }));
+    } catch (_) { msg.textContent = "Arama sırasında hata oluştu."; }
   }
 
-  el.innerHTML = arr.map(({ x, i }) => {
-    const isShow = tab === "shows";
-    const epTag = isShow && x.season ? `${formatEp(x.season, x.episode \vert{}\vert{} 1)}${x.totalEpisodes ? ` / ${x.totalEpisodes} bl.` : ""}` : "";
-    return `
-    <div class="item">
-      <div class="item-head">
-        ${x.cover ? `<img class="cover" src="${esc(x.cover)}" alt="">` : ""}
-        <div style="flex:1;min-width:0">
-          <h3 class="item-title">${esc(x.title)}</h3>
-          <div class="badges">
-            ${x.author ? `<span class="badge">${esc(x.author)}</span>` : ""}
-            ${epTag ? `<span class="badge">${esc(epTag)}</span>` : ""}
-            ${!isShow && x.progress ? `<span class="badge">${esc(x.progress)}</span>` : ""}
-            ${x.rating ? `<span class="badge star">★ ${esc(x.rating)}/10</span>` : ""}
-            ${!isShow && x.isbn ? `<span class="badge">ISBN ${esc(x.isbn)}</span>` : ""}
-          </div>
-        </div>
-      </div>
-      ${x.note ? `<div class="note-box">${esc(x.note)}</div>` : ""}
-      <div class="item-foot">
-        <select class="status-sel" data-i="${i}">
-          ${["Listede","Devam Ediyor","Bitti","Yarım Kaldı","Rafta"].map(s => `<option ${x.status===s?"selected":""}>${s}</option>`).join("")}
-        </select>
-        <div class="foot-row">
-          ${isShow ? `
-            <div class="ep-ctrl">
-              <button class="ep-pill" data-ep-prev="${i}">-1 Bl.</button>
-              <button class="ep-pill" data-ep-next="${i}">+1 Bl.</button>
-              ${x.tvmazeId ? `<button class="ep-pill" data-ep-view="${i}">Bölümler</button>` : ""}
-            </div>` : `<div></div>`}
-          <div class="link-actions">
-            ${!isShow ? `<button class="link-btn" data-edit="${i}">Düzenle</button>` : ""}
-            <button class="link-btn del" data-del
+  document.getElementById("searchShowBtn").addEventListener("click", searchShows);
+  document.getElementById("showQuery").addEventListener("keydown", e => { if (e.key === "Enter") searchShows(); });
+
+  async function openShowWithId(id, name, network, cover, rating){
+    openShowModal();
+    await loadEpisodes(id, name, network, cover, rating);
+  }
+
+  async function loadEpisodes(id, name, network, cover, rating){
+    selectedShow = { tvmazeId: id, title: name, author: network || "Dizi", cover: cover || "", rating: rating ? String(rating) : "" };
+    const box = document.getElementById("episodesBox");
+    const listEl = document.getElementById("epList");
+    const msg = document.getElementById("showMsg");
+    document.getElementById("epShowTitle").textContent = name;
+    document.getElementById("epSummary").textContent = "Bölümler yükleniyor...";
+    listEl.innerHTML = "";
+    box.style.display = "block";
+    try {
+      
