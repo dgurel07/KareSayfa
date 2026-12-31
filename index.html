@@ -71,6 +71,7 @@
           İçe Aktar <input type="file" id="importInput" accept="application/json" hidden>
         </label>
         <button type="button" class="primary" id="primaryBtn">+ Kitap Ekle</button>
+        <button type="button" id="openBookSearchBtn">📚 Kitap Ara</button>
         <button type="button" id="openScanBtn">📷 Barkod</button>
       </div>
     </div>
@@ -109,6 +110,19 @@
     <div class="field"><label>ISBN (opsiyonel)</label><input id="bIsbn" placeholder="9789750738609"></div>
     <div class="field"><label>Not</label><textarea id="bNote" rows="3"></textarea></div>
     <button type="button" class="primary" style="width:100%" id="saveBook">Kaydet</button>
+  </div>
+</div>
+
+<!-- Kitap Arama Modal -->
+<div class="modal-bg" id="bookSearchModal">
+  <div class="modal">
+    <div class="top"><strong>Kitap Ara (Google Books / Open Library)</strong><button type="button" id="closeBookSearch">Kapat</button></div>
+    <div class="two">
+      <input id="bookQuery" placeholder="Kitap veya yazar (ör. Dune, Suç ve Ceza)">
+      <button type="button" class="primary" id="searchBookBtn">Bul</button>
+    </div>
+    <div id="bookSearchMsg" style="font-size:12px;color:var(--muted);margin-top:8px">Kapak, yazar, sayfa sayısı ve ISBN otomatik çekilir.</div>
+    <div id="bookSearchResults"></div>
   </div>
 </div>
 
@@ -166,11 +180,11 @@ window.addEventListener("error", function(e){
 });
 
 (function(){
-  var KEY = "karesayfa_v8";
+  var KEY = "karesayfa_v9";
   var STATUSES = ["Listede","Devam Ediyor","Bitti","Yarım Kaldı","Rafta"];
   var FILTERS = ["Tümü"].concat(STATUSES);
   var tab = "books", filter = "Tümü", editIdx = null;
-  var pickedShow = null, pickedEps = [], searchCache = [];
+  var pickedShow = null, pickedEps = [], searchCache = [], bookSearchCache = [];
   var scanner = null, scannedBook = null;
 
   var db = {
@@ -179,7 +193,7 @@ window.addEventListener("error", function(e){
     library: []
   };
   try {
-    var raw = localStorage.getItem(KEY) || localStorage.getItem("karesayfa_v7");
+    var raw = localStorage.getItem(KEY) || localStorage.getItem("karesayfa_v8") || localStorage.getItem("karesayfa_v7");
     if(raw){
       var p = JSON.parse(raw);
       if(p && typeof p === "object"){
@@ -196,18 +210,22 @@ window.addEventListener("error", function(e){
 
   function render(){
     var primaryBtn = document.getElementById("primaryBtn");
+    var bookSearchBtn = document.getElementById("openBookSearchBtn");
     var scanBtn = document.getElementById("openScanBtn");
     var searchInput = document.getElementById("searchInput");
     if(tab === "shows"){
       primaryBtn.textContent = "+ Dizi Ara";
+      bookSearchBtn.style.display = "none";
       scanBtn.style.display = "none";
       searchInput.placeholder = "Dizi adı veya kanal ara...";
     } else if(tab === "library"){
       primaryBtn.textContent = "+ Raf Kitabı";
+      bookSearchBtn.style.display = "inline-flex";
       scanBtn.style.display = "inline-flex";
       searchInput.placeholder = "Raf, kitap veya ISBN ara...";
     } else {
       primaryBtn.textContent = "+ Kitap Ekle";
+      bookSearchBtn.style.display = "inline-flex";
       scanBtn.style.display = "inline-flex";
       searchInput.placeholder = "Kitap adı veya yazar ara...";
     }
@@ -354,6 +372,98 @@ window.addEventListener("error", function(e){
     });
   });
   document.getElementById("searchInput").addEventListener("input", render);
+
+  // Kitap Arama (Google Books + Open Library)
+  document.getElementById("openBookSearchBtn").addEventListener("click", function(){
+    document.getElementById("bookSearchModal").classList.add("open");
+    document.getElementById("bookQuery").focus();
+  });
+  document.getElementById("closeBookSearch").addEventListener("click", function(){
+    document.getElementById("bookSearchModal").classList.remove("open");
+  });
+
+  function searchBooks(){
+    var q = document.getElementById("bookQuery").value.trim(); if(!q) return;
+    var msg = document.getElementById("bookSearchMsg");
+    var res = document.getElementById("bookSearchResults");
+    msg.style.color = "var(--muted)";
+    msg.textContent = "Kitaplar aranıyor...";
+    res.innerHTML = "";
+    fetch("https://www.googleapis.com/books/v1/volumes?maxResults=6&q="+encodeURIComponent(q))
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var items = (j && Array.isArray(j.items)) ? j.items : [];
+        if(items.length){
+          return items.map(function(it){
+            var v = it.volumeInfo || {};
+            var ids = v.industryIdentifiers || [];
+            var isbnObj = ids.find(function(x){ return x.type === "ISBN_13" || x.type === "ISBN_10"; });
+            return {
+              title: v.title || "Kitap",
+              author: (v.authors || []).join(", "),
+              pages: v.pageCount ? (v.pageCount + " s.") : "",
+              isbn: isbnObj ? isbnObj.identifier : "",
+              cover: (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail) || "").replace("http://", "https://")
+            };
+          });
+        }
+        return fetch("https://openlibrary.org/search.json?limit=6&q="+encodeURIComponent(q))
+          .then(function(r2){ return r2.json(); })
+          .then(function(o){
+            return (o.docs || []).map(function(d){
+              return {
+                title: d.title || "Kitap",
+                author: (d.author_name || []).join(", "),
+                pages: d.number_of_pages_median ? (d.number_of_pages_median + " s.") : "",
+                isbn: (d.isbn && d.isbn[0]) || "",
+                cover: d.cover_i ? ("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg") : ""
+              };
+            });
+          });
+      })
+      .catch(function(){ return []; })
+      .then(function(list){
+        bookSearchCache = list || [];
+        if(!bookSearchCache.length){ msg.textContent = "Sonuç bulunamadı."; return; }
+        msg.style.color = "var(--ok)";
+        msg.textContent = bookSearchCache.length + " kitap bulundu:";
+        res.innerHTML = bookSearchCache.map(function(b, idx){
+          var targetLabel = (tab === "library") ? "Kütüphaneye Ekle" : "Listeye Ekle";
+          return '<div class="res">'+
+            (b.cover ? '<img class="cover" src="'+esc(b.cover)+'" alt="">' : '')+
+            '<div style="flex:1;min-width:0">'+
+              '<div style="font-weight:700">'+esc(b.title)+'</div>'+
+              '<div style="font-size:12px;color:var(--muted)">'+esc([b.author, b.pages, b.isbn?"ISBN "+b.isbn:""].filter(Boolean).join(" · "))+'</div>'+
+            '</div>'+
+            '<button type="button" class="primary" data-bpick="'+idx+'">'+targetLabel+'</button>'+
+          '</div>';
+        }).join("");
+        Array.prototype.forEach.call(res.querySelectorAll("[data-bpick]"), function(btn){
+          btn.addEventListener("click", function(){
+            var b = bookSearchCache[Number(btn.dataset.bpick)];
+            if(!b) return;
+            var target = (tab === "library") ? "library" : "books";
+            db[target].unshift({
+              title: b.title,
+              author: b.author,
+              progress: target === "library" ? "Raf" : (b.pages || ""),
+              rating: "",
+              status: target === "library" ? "Rafta" : "Listede",
+              note: "",
+              isbn: b.isbn || "",
+              cover: b.cover || ""
+            });
+            save();
+            tab = target; filter = "Tümü";
+            Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab===tab); });
+            document.getElementById("bookSearchModal").classList.remove("open");
+            render();
+          });
+        });
+      });
+  }
+  document.getElementById("searchBookBtn").addEventListener("click", searchBooks);
+  document.getElementById("bookQuery").addEventListener("keydown", function(e){ if(e.key==="Enter") searchBooks(); });
 
   document.getElementById("closeShow").addEventListener("click", function(){ document.getElementById("showModal").classList.remove("open"); });
   function searchShows(){
