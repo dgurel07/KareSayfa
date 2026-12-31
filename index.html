@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KareSayfa — Kitap, Dizi & Kütüphane</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="./manifest.json">
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+  <style>
+    :root{--bg:#0f1115;--card:#171a21;--card2:#1d212b;--line:#262b36;--text:#e6e8ec;--muted:#9aa1b2;--acc:#6c8cff;--ok:#22c55e}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding:16px}
+    .wrap{max-width:860px;margin:0 auto}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    h1{margin:0;font-size:22px;letter-spacing:.2px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+    button,input,select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+    button{cursor:pointer}
+    button.active{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+    button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+    .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+    .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+    .stat .k{font-size:12px;color:var(--muted)} .stat .v{font-size:18px;font-weight:700;margin-top:2px}
+    .form{display:grid;grid-template-columns:2fr 1.2fr 1fr auto;gap:8px;margin-bottom:14px}
+    @media(max-width:700px){.form{grid-template-columns:1fr}}
+    .list{display:grid;gap:10px}
+    .item{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+    .cover{width:46px;height:66px;object-fit:cover;border-radius:6px;background:var(--card2);flex-shrink:0}
+    .meta{color:var(--muted);font-size:12px;margin-top:3px}
+    .item-actions{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+    .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}
+    .modal-bg.open{display:flex}
+    .modal{width:100%;max-width:480px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+    #reader{width:100%;border-radius:12px;overflow:hidden;background:#000;margin:10px 0}
+    .row2{display:flex;gap:8px;margin-top:8px}
+    .row2>*{flex:1}
+    .status-msg{font-size:12px;color:var(--muted);min-height:18px;margin-top:6px}
+    .ok{color:var(--ok)}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>KareSayfa</h1>
+    <button class="primary" id="openScanBtn">📷 Barkod / ISBN Tara</button>
+  </div>
+
+  <div class="tabs">
+    <button class="active" data-tab="books">Kitaplar</button>
+    <button data-tab="shows">Diziler</button>
+    <button data-tab="library">Kütüphanem</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="form">
+    <input id="title" placeholder="Adı (ör. Dune / Severance)">
+    <input id="note" placeholder="Not (s.140 / S02E03 / Raf B2)">
+    <select id="status">
+      <option>Listede</option>
+      <option>Devam Ediyor</option>
+      <option>Bitti</option>
+      <option>Rafta</option>
+    </select>
+    <button class="primary" id="addBtn">Ekle</button>
+  </div>
+
+  <div class="list" id="list"></div>
+
+  <div class="bar">
+    <button id="exportBtn">JSON Yedekle</button>
+    <label style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--card)">
+      JSON Yükle <input id="importFile" type="file" accept="application/json" hidden>
+    </label>
+  </div>
+</div>
+
+<div class="modal-bg" id="scanModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>Barkod / ISBN Tarayıcı</strong>
+      <button id="closeScanBtn">Kapat</button>
+    </div>
+    <div id="reader"></div>
+    <div class="row2">
+      <input id="isbnInput" placeholder="ISBN gir (ör. 9789750738609)">
+      <button id="lookupBtn">Ara</button>
+    </div>
+    <div class="status-msg" id="scanStatus">Kamera açılıyor veya ISBN yazabilirsin.</div>
+    <div id="previewBox" style="display:none;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px">
+      <div style="display:flex;gap:10px;align-items:center">
+        <img id="pvCover" class="cover" alt="">
+        <div>
+          <div id="pvTitle" style="font-weight:700"></div>
+          <div id="pvAuthor" class="meta"></div>
+        </div>
+      </div>
+      <div class="row2">
+        <input id="pvShelf" placeholder="Raf / Konum notu">
+        <button class="primary" id="saveLibBtn">Kütüphaneme Ekle</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY = "karesayfa_v2";
+let tab = "books";
+let scanner = null;
+let pendingBook = null;
+let db = JSON.parse(localStorage.getItem(KEY) || '{"books":[],"shows":[],"library":[]}');
+const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+
+function renderStats(){
+  const arr = db[tab] || [];
+  const active = arr.filter(x => x.status === "Devam Ediyor").length;
+  const done = arr.filter(x => x.status === "Bitti").length;
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><div class="k">Toplam</div><div class="v">${arr.length}</div></div>
+    <div class="stat"><div class="k">Devam Eden</div><div class="v">${active}</div></div>
+    <div class="stat"><div class="k">Biten</div><div class="v">${done}</div></div>`;
+}
+
+function render(){
+  renderStats();
+  const el = document.getElementById("list");
+  const arr = db[tab] || [];
+  if(!arr.length){
+    el.innerHTML = `<div class="item"><span class="meta">Bu sekmede henüz kayıt yok.</span></div>`;
+    return;
+  }
+  el.innerHTML = arr.map((x, i) => `
+    <div class="item">
+      ${x.cover ? `<img class="cover" src="${esc(x.cover)}" alt="">` : ""}
+      <div>
+        <strong>${esc(x.title)}</strong>
+        <div class="meta">${esc(x.author ? x.author + " · " : "")}${esc(x.note || "")}${x.isbn ? " · ISBN " + esc(x.isbn) : ""}</div>
+      </div>
+      <div class="item-actions">
+        <select onchange="chgStatus(${i}, this.value)">
+          ${["Listede","Devam Ediyor","Bitti","Rafta"].map(st => `<option ${x.status===st?"selected":""}>${st}</option>`).join("")}
+        </select>
+        ${tab==="library" ? `<button onclick="copyToBooks(${i})">Okuma Listesine</button>` : ""}
+        <button onclick="delItem(${i})">Sil</button>
+      </div>
+    </div>`).join("");
+}
+
+window.chgStatus = (i, val) => { db[tab][i].status = val; save(); renderStats(); };
+window.delItem = i => { db[tab].splice(i,1); save(); render(); };
+window.copyToBooks = i => {
+  const item = db.library[i];
+  db.books.unshift({ title: item.title, author: item.author || "", cover: item.cover || "", isbn: item.isbn || "", note: item.note || "", status: "Listede" });
+  save();
+  alert("Okuma listesine eklendi.");
+};
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("active"));
+  b.classList.add("active");
+  tab = b.dataset.tab;
+  render();
+});
+
+document.getElementById("addBtn").onclick = () => {
+  const title = document.getElementById("title").value.trim();
+  if(!title) return;
+  db[tab].unshift({ title, note: document.getElementById("note").value.trim(), status: document.getElementById("status").value });
+  document.getElementById("title").value = "";
+  document.getElementById("note").value = "";
+  save(); render();
+};
+
+async function fetchBookByISBN(rawIsbn){
+  const isbn = rawIsbn.replace(/[^0-9X]/gi, "");
+  const statusEl = document.getElementById("scanStatus");
+  statusEl.className = "status-msg";
+  statusEl.textContent = `ISBN ${isbn} aranıyor...`;
+  pendingBook = null;
+  document.getElementById("previewBox").style.display = "none";
+
+  try {
+    const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&jscmd=data&format=json`);
+    const j = await r.json();
+    const d = j["ISBN:" + isbn];
+    if(d && d.title){
+      pendingBook = {
+        isbn,
+        title: d.title,
+        author: (d.authors || []).map(a => a.name).join(", "),
+        cover: (d.cover && (d.cover.medium || d.cover.small)) || ""
+      };
+    }
+  } catch(_){}
+
+  if(!pendingBook){
+    try {
+      const r2 = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+      const j2 = await r2.json();
+      const v = j2.items && j2.items[0] && j2.items[0].volumeInfo;
+      if(v && v.title){
+        pendingBook = {
+          isbn,
+          title: v.title,
+          author: (v.authors || []).join(", "),
+          cover: (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || ""
+        };
+      }
+    } catch(_){}
+  }
+
+  if(!pendingBook){
+    pendingBook = { isbn, title: "ISBN " + isbn, author: "Bilgi bulunamadı (düzenleyebilirsin)", cover: "" };
+    statusEl.textContent = "Kayıt bulunamadı; istersen yine de kütüphaneye ekleyebilirsin.";
+  } else {
+    statusEl.className = "status-msg ok";
+    statusEl.textContent = "Kitap bulundu.";
+  }
+
+  document.getElementById("pvTitle").textContent = pendingBook.title;
+  document.getElementById("pvAuthor").textContent = pendingBook.author;
+  const pvCover = document.getElementById("pvCover");
+  pvCover.src = pendingBook.cover ||
