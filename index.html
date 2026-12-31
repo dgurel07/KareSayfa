@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#0d0f14">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="./manifest.json">
+  <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     :root{
       --bg:#0d0f14;--card:#151821;--card2:#1c202c;--line:#262c3d;
@@ -55,6 +56,7 @@
     .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .res{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px;margin-top:8px}
     .ep-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;margin-top:6px}
+    #reader{width:100%;border-radius:12px;overflow:hidden;background:#000;margin:10px 0;min-height:190px}
     .err{margin-top:12px;padding:10px 12px;border-radius:12px;background:#2a1217;border:1px solid #6b2735;color:#ff9aa8;font-size:12px;display:none;white-space:pre-wrap}
   </style>
 </head>
@@ -69,6 +71,7 @@
           İçe Aktar <input type="file" id="importInput" accept="application/json" hidden>
         </label>
         <button type="button" class="primary" id="primaryBtn">+ Kitap Ekle</button>
+        <button type="button" id="openScanBtn">📷 Barkod</button>
       </div>
     </div>
 
@@ -130,6 +133,32 @@
   </div>
 </div>
 
+<!-- Barkod / ISBN Modal -->
+<div class="modal-bg" id="scanModal">
+  <div class="modal">
+    <div class="top"><strong>Barkod / ISBN Okuyucu</strong><button type="button" id="closeScan">Kapat</button></div>
+    <div id="reader"></div>
+    <div class="two">
+      <input id="isbnInput" placeholder="ISBN gir (ör. 9789750738609)">
+      <button type="button" class="primary" id="lookupIsbnBtn">Ara</button>
+    </div>
+    <div id="scanMsg" style="font-size:12px;color:var(--muted);margin-top:8px">Kamera açılıyor veya ISBN yazabilirsin.</div>
+    <div id="scanPreview" style="display:none;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px">
+      <div style="display:flex;gap:10px;align-items:center">
+        <img id="pvCover" class="cover" alt="">
+        <div>
+          <div id="pvTitle" style="font-weight:700"></div>
+          <div id="pvAuthor" style="font-size:12px;color:var(--muted)"></div>
+        </div>
+      </div>
+      <div class="two" style="margin-top:10px">
+        <input id="pvShelf" placeholder="Raf / Konum (ör. Raf B2)">
+        <button type="button" class="primary" id="saveScannedBtn">Kütüphaneme Ekle</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 window.addEventListener("error", function(e){
   var b = document.getElementById("errBox");
@@ -137,11 +166,12 @@ window.addEventListener("error", function(e){
 });
 
 (function(){
-  var KEY = "karesayfa_v7";
+  var KEY = "karesayfa_v8";
   var STATUSES = ["Listede","Devam Ediyor","Bitti","Yarım Kaldı","Rafta"];
   var FILTERS = ["Tümü"].concat(STATUSES);
   var tab = "books", filter = "Tümü", editIdx = null;
   var pickedShow = null, pickedEps = [], searchCache = [];
+  var scanner = null, scannedBook = null;
 
   var db = {
     books: [{ title:"İnsan Ne İle Yaşar", author:"Lev Tolstoy", progress:"s. 64", rating:"9", status:"Devam Ediyor", note:"Akıcı ve düşündürücü öyküler.", isbn:"", cover:"" }],
@@ -149,7 +179,7 @@ window.addEventListener("error", function(e){
     library: []
   };
   try {
-    var raw = localStorage.getItem(KEY);
+    var raw = localStorage.getItem(KEY) || localStorage.getItem("karesayfa_v7");
     if(raw){
       var p = JSON.parse(raw);
       if(p && typeof p === "object"){
@@ -166,10 +196,21 @@ window.addEventListener("error", function(e){
 
   function render(){
     var primaryBtn = document.getElementById("primaryBtn");
+    var scanBtn = document.getElementById("openScanBtn");
     var searchInput = document.getElementById("searchInput");
-    if(tab === "shows"){ primaryBtn.textContent = "+ Dizi Ara"; searchInput.placeholder = "Dizi adı veya kanal ara..."; }
-    else if(tab === "library"){ primaryBtn.textContent = "+ Raf Kitabı"; searchInput.placeholder = "Raf, kitap veya ISBN ara..."; }
-    else { primaryBtn.textContent = "+ Kitap Ekle"; searchInput.placeholder = "Kitap adı veya yazar ara..."; }
+    if(tab === "shows"){
+      primaryBtn.textContent = "+ Dizi Ara";
+      scanBtn.style.display = "none";
+      searchInput.placeholder = "Dizi adı veya kanal ara...";
+    } else if(tab === "library"){
+      primaryBtn.textContent = "+ Raf Kitabı";
+      scanBtn.style.display = "inline-flex";
+      searchInput.placeholder = "Raf, kitap veya ISBN ara...";
+    } else {
+      primaryBtn.textContent = "+ Kitap Ekle";
+      scanBtn.style.display = "inline-flex";
+      searchInput.placeholder = "Kitap adı veya yazar ara...";
+    }
 
     var arr = db[tab] || [];
     var noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
@@ -372,6 +413,92 @@ window.addEventListener("error", function(e){
     document.getElementById("showModal").classList.remove("open"); render();
   }
   document.getElementById("addShowBtn").addEventListener("click", function(){ addShow(1,1); });
+
+  function stopScanner(){
+    if(!scanner) return Promise.resolve();
+    var cur = scanner; scanner = null;
+    return cur.stop().catch(function(){}).then(function(){ return cur.clear().catch(function(){}); });
+  }
+
+  function lookupISBN(raw){
+    var isbn = String(raw||"").replace(/[^0-9X]/gi,"");
+    if(!isbn) return;
+    var msg = document.getElementById("scanMsg");
+    msg.style.color = "var(--muted)";
+    msg.textContent = "ISBN " + isbn + " aranıyor...";
+    scannedBook = null;
+    document.getElementById("scanPreview").style.display = "none";
+    fetch("https://openlibrary.org/api/books?bibkeys=ISBN:"+isbn+"&jscmd=data&format=json")
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var d = j["ISBN:"+isbn];
+        if(d && d.title){
+          return { isbn:isbn, title:d.title, author:(d.authors||[]).map(function(a){return a.name;}).join(", "), cover:(d.cover&&(d.cover.medium||d.cover.small))||"" };
+        }
+        return fetch("https://www.googleapis.com/books/v1/volumes?q=isbn:"+isbn)
+          .then(function(r2){ return r2.json(); })
+          .then(function(j2){
+            var v = j2.items && j2.items[0] && j2.items[0].volumeInfo;
+            if(v && v.title){
+              return { isbn:isbn, title:v.title, author:(v.authors||[]).join(", "), cover:(v.imageLinks&&v.imageLinks.thumbnail)||"" };
+            }
+            return null;
+          });
+      })
+      .catch(function(){ return null; })
+      .then(function(book){
+        scannedBook = book || { isbn:isbn, title:"ISBN "+isbn, author:"Bilgi bulunamadı", cover:"" };
+        msg.style.color = book ? "var(--ok)" : "var(--muted)";
+        msg.textContent = book ? "Kitap bulundu." : "Kayıt bulunamadı; yine de ekleyebilirsin.";
+        document.getElementById("pvTitle").textContent = scannedBook.title;
+        document.getElementById("pvAuthor").textContent = scannedBook.author;
+        var pv = document.getElementById("pvCover");
+        pv.src = scannedBook.cover || "";
+        pv.style.display = scannedBook.cover ? "block" : "none";
+        document.getElementById("scanPreview").style.display = "block";
+      });
+  }
+
+  document.getElementById("openScanBtn").addEventListener("click", function(){
+    document.getElementById("scanModal").classList.add("open");
+    var msg = document.getElementById("scanMsg");
+    if(!window.Html5Qrcode){
+      msg.textContent = "Kamera kütüphanesi yüklenemedi; ISBN'i elle yazabilirsin.";
+      return;
+    }
+    stopScanner().then(function(){
+      scanner = new Html5Qrcode("reader");
+      scanner.start(
+        { facingMode:"environment" },
+        { fps:10, qrbox:{ width:250, height:140 } },
+        function(txt){
+          stopScanner();
+          document.getElementById("isbnInput").value = txt;
+          lookupISBN(txt);
+        }
+      ).then(function(){
+        msg.textContent = "Barkodu çerçeveye hizala...";
+      }).catch(function(){
+        msg.textContent = "Kamera açılamadı; izinleri kontrol et veya ISBN yaz.";
+      });
+    });
+  });
+
+  document.getElementById("closeScan").addEventListener("click", function(){
+    stopScanner().then(function(){ document.getElementById("scanModal").classList.remove("open"); });
+  });
+  document.getElementById("lookupIsbnBtn").addEventListener("click", function(){ lookupISBN(document.getElementById("isbnInput").value); });
+  document.getElementById("saveScannedBtn").addEventListener("click", function(){
+    if(!scannedBook) return;
+    var shelf = document.getElementById("pvShelf").value.trim();
+    db.library.unshift(Object.assign({}, scannedBook, { progress:shelf||"Raf", status:"Rafta", rating:"", note:"Barkodla eklendi" }));
+    save();
+    tab = "library"; filter = "Tümü";
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab==="library"); });
+    document.getElementById("pvShelf").value = "";
+    document.getElementById("closeScan").click();
+    render();
+  });
 
   document.getElementById("exportBtn").addEventListener("click", function(){
     var a = document.createElement("a");
