@@ -98,9 +98,7 @@
     <div class="two">
       <div class="field"><label>Yazar</label><input id="bAuthor" placeholder="ör. Lev Tolstoy"></div>
       <div class="field"><label>Durum</label>
-        <select id="bStatus">
-          <option>Listede</option><option>Devam Ediyor</option><option>Bitti</option><option>Yarım Kaldı</option><option>Rafta</option>
-        </select>
+        <select id="bStatus"></select>
       </div>
     </div>
     <div class="two">
@@ -116,12 +114,12 @@
 <!-- Kitap Arama Modal -->
 <div class="modal-bg" id="bookSearchModal">
   <div class="modal">
-    <div class="top"><strong>Kitap Ara (Google Books / Open Library)</strong><button type="button" id="closeBookSearch">Kapat</button></div>
+    <div class="top"><strong>Kitap Ara (Open Library / Google Books)</strong><button type="button" id="closeBookSearch">Kapat</button></div>
     <div class="two">
-      <input id="bookQuery" placeholder="Kitap veya yazar (ör. Dune, Suç ve Ceza)">
+      <input id="bookQuery" placeholder="Kitap veya yazar (ör. Dune, Tolstoy)">
       <button type="button" class="primary" id="searchBookBtn">Bul</button>
     </div>
-    <div id="bookSearchMsg" style="font-size:12px;color:var(--muted);margin-top:8px">Kapak, yazar, sayfa sayısı ve ISBN otomatik çekilir.</div>
+    <div id="bookSearchMsg" style="font-size:12px;color:var(--muted);margin-top:8px">Kütüphaneye eklemek için kitap ara; Türkçe baskılarda yazar da yaz.</div>
     <div id="bookSearchResults"></div>
   </div>
 </div>
@@ -180,9 +178,10 @@ window.addEventListener("error", function(e){
 });
 
 (function(){
-  var KEY = "karesayfa_v9";
-  var STATUSES = ["Listede","Devam Ediyor","Bitti","Yarım Kaldı","Rafta"];
-  var FILTERS = ["Tümü"].concat(STATUSES);
+  var KEY = "karesayfa_v10";
+  var BOOK_STATUSES = ["Listede","Devam Ediyor","Yarım Kaldı","Bitti"];
+  var LIB_STATUSES = ["Rafta","Bitti","Listede","Devam Ediyor","Yarım Kaldı"];
+  var SHOW_STATUSES = ["Listede","Devam Ediyor","Yarım Kaldı","Bitti"];
   var tab = "books", filter = "Tümü", editIdx = null;
   var pickedShow = null, pickedEps = [], searchCache = [], bookSearchCache = [];
   var scanner = null, scannedBook = null;
@@ -193,7 +192,7 @@ window.addEventListener("error", function(e){
     library: []
   };
   try {
-    var raw = localStorage.getItem(KEY) || localStorage.getItem("karesayfa_v8") || localStorage.getItem("karesayfa_v7");
+    var raw = localStorage.getItem(KEY) || localStorage.getItem("karesayfa_v9") || localStorage.getItem("karesayfa_v8") || localStorage.getItem("karesayfa_v7");
     if(raw){
       var p = JSON.parse(raw);
       if(p && typeof p === "object"){
@@ -208,11 +207,35 @@ window.addEventListener("error", function(e){
   function esc(s){ return String(s || "").replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
   function epCode(s, e){ return "S" + String(s||1).padStart(2,"0") + "E" + String(e||1).padStart(2,"0"); }
 
+  function statusesForTab(){
+    if(tab === "library") return LIB_STATUSES;
+    if(tab === "shows") return SHOW_STATUSES;
+    return BOOK_STATUSES;
+  }
+
+  function finishBookToLibrary(idx){
+    var book = db.books[idx];
+    if(!book) return;
+    db.books.splice(idx, 1);
+    var moved = Object.assign({}, book, {
+      status: "Rafta",
+      progress: book.progress || "Okundu",
+      note: book.note ? (book.note + " · Bitti") : "Okundu (Kitaplar'dan taşındı)"
+    });
+    db.library.unshift(moved);
+    save();
+    tab = "library";
+    filter = "Tümü";
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab === "library"); });
+    render();
+  }
+
   function render(){
     var primaryBtn = document.getElementById("primaryBtn");
     var bookSearchBtn = document.getElementById("openBookSearchBtn");
     var scanBtn = document.getElementById("openScanBtn");
     var searchInput = document.getElementById("searchInput");
+
     if(tab === "shows"){
       primaryBtn.textContent = "+ Dizi Ara";
       bookSearchBtn.style.display = "none";
@@ -225,21 +248,27 @@ window.addEventListener("error", function(e){
       searchInput.placeholder = "Raf, kitap veya ISBN ara...";
     } else {
       primaryBtn.textContent = "+ Kitap Ekle";
-      bookSearchBtn.style.display = "inline-flex";
-      scanBtn.style.display = "inline-flex";
-      searchInput.placeholder = "Kitap adı veya yazar ara...";
+      bookSearchBtn.style.display = "none";
+      scanBtn.style.display = "none";
+      searchInput.placeholder = "Okuduğun veya sıradaki kitaplarda ara...";
     }
 
     var arr = db[tab] || [];
     var noun = tab === "books" ? "Kitap" : tab === "shows" ? "Dizi" : "Raf Kitabı";
     var active = arr.filter(function(x){ return x.status === "Devam Ediyor"; }).length;
-    var done = arr.filter(function(x){ return x.status === "Bitti"; }).length;
+    var thirdStatLabel = tab === "books" ? "Yarım Kaldı" : "Bitti";
+    var thirdStatCount = tab === "books"
+      ? arr.filter(function(x){ return x.status === "Yarım Kaldı"; }).length
+      : arr.filter(function(x){ return x.status === "Bitti" || x.status === "Rafta"; }).length;
+
     document.getElementById("stats").innerHTML =
       '<div class="stat"><div class="k">Toplam '+noun+'</div><div class="v">'+arr.length+'</div></div>'+
       '<div class="stat"><div class="k">Devam Ediyor</div><div class="v">'+active+'</div></div>'+
-      '<div class="stat"><div class="k">Bitti</div><div class="v">'+done+'</div></div>';
+      '<div class="stat"><div class="k">'+thirdStatLabel+'</div><div class="v">'+thirdStatCount+'</div></div>';
 
-    document.getElementById("chips").innerHTML = FILTERS.map(function(f){
+    var filters = ["Tümü"].concat(statusesForTab());
+    if(filters.indexOf(filter) === -1) filter = "Tümü";
+    document.getElementById("chips").innerHTML = filters.map(function(f){
       return '<button type="button" class="chip '+(filter===f?"active":"")+'" data-f="'+esc(f)+'">'+esc(f)+'</button>';
     }).join("");
     Array.prototype.forEach.call(document.querySelectorAll(".chip"), function(b){
@@ -259,6 +288,7 @@ window.addEventListener("error", function(e){
       return;
     }
 
+    var stList = statusesForTab();
     list.innerHTML = filtered.map(function(o){
       var x = o.x, i = o.i, isShow = tab === "shows";
       var epTag = isShow && x.season ? epCode(x.season, x.episode||1)+(x.totalEpisodes?" / "+x.totalEpisodes+" bl.":"") : "";
@@ -278,7 +308,7 @@ window.addEventListener("error", function(e){
         '</div>'+
         (x.note?'<div class="note-box">'+esc(x.note)+'</div>':'')+
         '<div class="foot">'+
-          '<select class="st-sel" data-i="'+i+'">'+STATUSES.map(function(s){ return '<option '+(x.status===s?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select>'+
+          '<select class="st-sel" data-i="'+i+'">'+stList.map(function(s){ return '<option '+(x.status===s?'selected':'')+'>'+esc(s)+'</option>'; }).join('')+'</select>'+
           (isShow?'<div class="ep-ctrl"><button type="button" class="ep-pill" data-prev="'+i+'">-1 Bl.</button><button type="button" class="ep-pill" data-next="'+i+'">+1 Bl.</button>'+(x.tvmazeId?'<button type="button" class="ep-pill" data-eps="'+i+'">Bölümler</button>':'')+'</div>':'')+
           '<div style="display:flex;gap:12px">'+
             (!isShow?'<button type="button" class="link-btn" data-edit="'+i+'">Düzenle</button>':'')+
@@ -290,7 +320,16 @@ window.addEventListener("error", function(e){
     }).join("");
 
     Array.prototype.forEach.call(list.querySelectorAll(".st-sel"), function(s){
-      s.addEventListener("change", function(){ db[tab][Number(s.dataset.i)].status = s.value; save(); render(); });
+      s.addEventListener("change", function(){
+        var idx = Number(s.dataset.i);
+        if(tab === "books" && s.value === "Bitti"){
+          finishBookToLibrary(idx);
+          return;
+        }
+        db[tab][idx].status = s.value;
+        save();
+        render();
+      });
     });
     Array.prototype.forEach.call(list.querySelectorAll("[data-del]"), function(b){
       b.addEventListener("click", function(){ db[tab].splice(Number(b.dataset.del),1); save(); render(); });
@@ -331,11 +370,14 @@ window.addEventListener("error", function(e){
   function openBookModal(i){
     editIdx = (typeof i === "number") ? i : null;
     var x = editIdx !== null ? db[tab][editIdx] : null;
+    var sel = document.getElementById("bStatus");
+    var opts = statusesForTab();
+    sel.innerHTML = opts.map(function(s){ return '<option>'+esc(s)+'</option>'; }).join("");
     document.getElementById("bModalTitle").textContent = x ? "Kaydı Düzenle" : (tab==="library"?"Kütüphaneye Ekle":"Yeni Kitap");
     document.getElementById("bProgLabel").textContent = tab==="library" ? "Raf / Konum" : "Sayfa / İlerleme";
     document.getElementById("bTitle").value = x ? x.title : "";
     document.getElementById("bAuthor").value = x ? (x.author||"") : "";
-    document.getElementById("bStatus").value = x ? x.status : (tab==="library"?"Rafta":"Listede");
+    sel.value = (x && opts.indexOf(x.status) !== -1) ? x.status : (tab==="library"?"Rafta":"Listede");
     document.getElementById("bProg").value = x ? (x.progress||"") : "";
     document.getElementById("bRate").value = x ? (x.rating||"") : "";
     document.getElementById("bIsbn").value = x ? (x.isbn||"") : "";
@@ -350,11 +392,12 @@ window.addEventListener("error", function(e){
   document.getElementById("closeBook").addEventListener("click", function(){ document.getElementById("bookModal").classList.remove("open"); });
   document.getElementById("saveBook").addEventListener("click", function(){
     var title = document.getElementById("bTitle").value.trim(); if(!title) return;
+    var status = document.getElementById("bStatus").value;
     var prev = editIdx !== null ? db[tab][editIdx] : {};
     var item = Object.assign({}, prev, {
       title: title,
       author: document.getElementById("bAuthor").value.trim(),
-      status: document.getElementById("bStatus").value,
+      status: status,
       progress: document.getElementById("bProg").value.trim(),
       rating: document.getElementById("bRate").value.trim(),
       isbn: document.getElementById("bIsbn").value.trim(),
@@ -362,7 +405,13 @@ window.addEventListener("error", function(e){
       cover: prev.cover || ""
     });
     if(editIdx !== null) db[tab][editIdx] = item; else db[tab].unshift(item);
-    save(); document.getElementById("bookModal").classList.remove("open"); render();
+    document.getElementById("bookModal").classList.remove("open");
+    if(tab === "books" && status === "Bitti"){
+      finishBookToLibrary(0);
+      return;
+    }
+    save();
+    render();
   });
 
   Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(b){
@@ -373,7 +422,7 @@ window.addEventListener("error", function(e){
   });
   document.getElementById("searchInput").addEventListener("input", render);
 
-  // Kitap Arama (Google Books + Open Library)
+  // Kütüphanem için Kitap Arama (Open Library + Google Books)
   document.getElementById("openBookSearchBtn").addEventListener("click", function(){
     document.getElementById("bookSearchModal").classList.add("open");
     document.getElementById("bookQuery").focus();
@@ -389,34 +438,34 @@ window.addEventListener("error", function(e){
     msg.style.color = "var(--muted)";
     msg.textContent = "Kitaplar aranıyor...";
     res.innerHTML = "";
-    fetch("https://www.googleapis.com/books/v1/volumes?maxResults=6&q="+encodeURIComponent(q))
+    fetch("https://openlibrary.org/search.json?limit=6&q="+encodeURIComponent(q))
       .then(function(r){ return r.json(); })
-      .then(function(j){
-        var items = (j && Array.isArray(j.items)) ? j.items : [];
-        if(items.length){
-          return items.map(function(it){
-            var v = it.volumeInfo || {};
-            var ids = v.industryIdentifiers || [];
-            var isbnObj = ids.find(function(x){ return x.type === "ISBN_13" || x.type === "ISBN_10"; });
+      .then(function(o){
+        var docs = (o && Array.isArray(o.docs)) ? o.docs : [];
+        if(docs.length){
+          return docs.map(function(d){
             return {
-              title: v.title || "Kitap",
-              author: (v.authors || []).join(", "),
-              pages: v.pageCount ? (v.pageCount + " s.") : "",
-              isbn: isbnObj ? isbnObj.identifier : "",
-              cover: (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail) || "").replace("http://", "https://")
+              title: d.title || "Kitap",
+              author: (d.author_name || []).join(", "),
+              pages: d.number_of_pages_median ? (d.number_of_pages_median + " s.") : "",
+              isbn: (d.isbn && d.isbn[0]) || "",
+              cover: d.cover_i ? ("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg") : ""
             };
           });
         }
-        return fetch("https://openlibrary.org/search.json?limit=6&q="+encodeURIComponent(q))
+        return fetch("https://www.googleapis.com/books/v1/volumes?maxResults=6&q="+encodeURIComponent(q))
           .then(function(r2){ return r2.json(); })
-          .then(function(o){
-            return (o.docs || []).map(function(d){
+          .then(function(j){
+            return ((j && j.items) || []).map(function(it){
+              var v = it.volumeInfo || {};
+              var ids = v.industryIdentifiers || [];
+              var isbnObj = ids.find(function(x){ return x.type === "ISBN_13" || x.type === "ISBN_10"; });
               return {
-                title: d.title || "Kitap",
-                author: (d.author_name || []).join(", "),
-                pages: d.number_of_pages_median ? (d.number_of_pages_median + " s.") : "",
-                isbn: (d.isbn && d.isbn[0]) || "",
-                cover: d.cover_i ? ("https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg") : ""
+                title: v.title || "Kitap",
+                author: (v.authors || []).join(", "),
+                pages: v.pageCount ? (v.pageCount + " s.") : "",
+                isbn: isbnObj ? isbnObj.identifier : "",
+                cover: (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail) || "").replace("http://", "https://")
               };
             });
           });
@@ -424,38 +473,36 @@ window.addEventListener("error", function(e){
       .catch(function(){ return []; })
       .then(function(list){
         bookSearchCache = list || [];
-        if(!bookSearchCache.length){ msg.textContent = "Sonuç bulunamadı."; return; }
+        if(!bookSearchCache.length){ msg.textContent = "Sonuç bulunamadı; + Raf Kitabı ile elle ekleyebilirsin."; return; }
         msg.style.color = "var(--ok)";
         msg.textContent = bookSearchCache.length + " kitap bulundu:";
         res.innerHTML = bookSearchCache.map(function(b, idx){
-          var targetLabel = (tab === "library") ? "Kütüphaneye Ekle" : "Listeye Ekle";
           return '<div class="res">'+
             (b.cover ? '<img class="cover" src="'+esc(b.cover)+'" alt="">' : '')+
             '<div style="flex:1;min-width:0">'+
               '<div style="font-weight:700">'+esc(b.title)+'</div>'+
               '<div style="font-size:12px;color:var(--muted)">'+esc([b.author, b.pages, b.isbn?"ISBN "+b.isbn:""].filter(Boolean).join(" · "))+'</div>'+
             '</div>'+
-            '<button type="button" class="primary" data-bpick="'+idx+'">'+targetLabel+'</button>'+
+            '<button type="button" class="primary" data-bpick="'+idx+'">Kütüphaneye Ekle</button>'+
           '</div>';
         }).join("");
         Array.prototype.forEach.call(res.querySelectorAll("[data-bpick]"), function(btn){
           btn.addEventListener("click", function(){
             var b = bookSearchCache[Number(btn.dataset.bpick)];
             if(!b) return;
-            var target = (tab === "library") ? "library" : "books";
-            db[target].unshift({
+            db.library.unshift({
               title: b.title,
               author: b.author,
-              progress: target === "library" ? "Raf" : (b.pages || ""),
+              progress: "Raf",
               rating: "",
-              status: target === "library" ? "Rafta" : "Listede",
-              note: "",
+              status: "Rafta",
+              note: b.pages || "",
               isbn: b.isbn || "",
               cover: b.cover || ""
             });
             save();
-            tab = target; filter = "Tümü";
-            Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab===tab); });
+            tab = "library"; filter = "Tümü";
+            Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("active", t.dataset.tab === "library"); });
             document.getElementById("bookSearchModal").classList.remove("open");
             render();
           });
